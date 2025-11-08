@@ -19,6 +19,7 @@ const HomePage = () => {
       timestamp: new Date(),
     },
   ]);
+  const [isLoading, setIsLoading] = useState(false);
 
   const addMessage = (content: string, isUser: boolean) => {
     const newMessage: Message = {
@@ -39,27 +40,16 @@ const HomePage = () => {
 
   const handleSendMessage = async (message: string) => {
     addMessage(message, true);
+    setIsLoading(true);
 
     try {
-      const aiMessage = addMessage("", false);
       console.log("Starting AI response generation...");
-      const stream = await generateOpenAIText(message);
+      const response = await generateOpenAIText(message);
 
-      const reader = stream.getReader();
-      const decoder = new TextDecoder();
-      let accumulatedContent = "";
-
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) {
-          console.log("Stream completed");
-          break;
-        }
-
-        const chunk = decoder.decode(value);
-        console.log("Received chunk:", chunk);
-        accumulatedContent += chunk;
-        updateMessage(aiMessage.id, accumulatedContent);
+      if (response) {
+        addMessage(response, false);
+      } else {
+        addMessage("Sorry, I couldn't generate a response. Please try again.", false);
       }
     } catch (error) {
       console.error("Error generating AI response:", error);
@@ -67,6 +57,8 @@ const HomePage = () => {
         "Sorry, I encountered an error while processing your request. Please try again.",
         false
       );
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -90,6 +82,17 @@ const HomePage = () => {
               </div>
             </div>
           ))}
+          {isLoading && (
+            <div className="flex justify-start">
+              <div className="max-w-[85%] rounded-2xl px-4 py-3 text-gray-200">
+                <div className="flex items-center gap-2">
+                  <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></div>
+                  <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></div>
+                  <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       </div>
       <BottomChatBar onSendMessage={handleSendMessage} />

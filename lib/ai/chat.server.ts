@@ -1,44 +1,34 @@
 "use server";
 
-import OpenAI from "openai";
-import { readFileSync } from "fs";
-import { join } from "path";
+import axios from 'axios';
 import { systemPrompts } from "./prompt";
 
-const client = new OpenAI({
-  apiKey: process.env.OPENAI_SECRET,
-});
+const OLLAMA_URL = "http://localhost:11434";
+const OLLAMA_MODEL = "gpt-oss:20b";
 
 export const generateOpenAIText = async (query: string) => {
-  const stream = await client.chat.completions.create({
-    model: "gpt-3.5-turbo",
+  const response = await axios.post(`${OLLAMA_URL}/api/chat`, {
+    model: OLLAMA_MODEL,
+    temperature: 0.7,
     messages: [
       {
         role: "system",
         content: systemPrompts,
       },
       {
+        role: "system",
+        content: "https://www.ooak.photography/ this is our website and this is our https://www.instagram.com/ooak.photography",
+      },
+      {
         role: "user",
         content: query,
-      },
+      }
     ],
-    stream: true,
+    stream: false,
   });
 
-  return new ReadableStream({
-    async start(controller) {
-      try {
-        for await (const chunk of stream) {
-          const content = chunk.choices[0]?.delta?.content;
-          if (content) {
-            controller.enqueue(new TextEncoder().encode(content));
-          }
-        }
-        controller.close();
-      } catch (error) {
-        console.error("Streaming error:", error);
-        controller.error(error);
-      }
-    },
-  });
+  return response.data?.message?.content ??
+           response.data?.response ??
+           response.data?.choices?.[0]?.message?.content ??
+           response.data?.text;
 };
